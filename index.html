@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reservation System</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font-family: 'Plus Jakarta Sans', 'Noto Kufi Arabic', sans-serif; }
+.app-wrapper { height: 100%; overflow: auto; }
+.slot-btn { transition: all 0.2s ease; }
+.slot-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+.slot-btn:disabled { cursor: not-allowed; opacity: 0.6; }
+.fade-in { animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.modal-overlay { background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); }
+.cal-day { transition: all 0.15s ease; }
+.cal-day:hover:not(:disabled) { transform: scale(1.08); }
+.toast { animation: slideUp 0.3s ease, fadeOut 0.3s ease 2.7s; }
+@keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0a1628; }
+::-webkit-scrollbar-thumb { background: #1e3a5f; border-radius: 3px; }
+</style>
+  <script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        navy: { 50: '#e8edf4', 100: '#c5d1e8', 200: '#8fa3c9', 300: '#5a75aa', 400: '#2d4a7a', 500: '#0f2744', 600: '#0c1f37', 700: '#0a1628', 800: '#070f1c', 900: '#040a13' },
+        custom: { bg: '#637596', text: '#ffffff', pastday: '#828EAD', activeday: '#84A2F0' }
+      }
+    }
+  }
+}
+</script>
+ </head>
+ <body class="h-full bg-custom-bg text-custom-text">
+  <div class="app-wrapper w-full" id="app"><!-- Header -->
+   <header class="bg-custom-bg border-b border-custom-activeday px-4 py-4 md:px-8">
+    <div class="max-w-5xl mx-auto flex items-center justify-between flex-wrap gap-2">
+     <div>
+      <h1 class="text-lg md:text-2xl font-bold text-custom-text" id="siteTitle">Reservation System | نظام الحجز</h1>
+      <p class="text-custom-text text-xs md:text-sm mt-1 opacity-80">Book your appointment | احجز موعدك</p>
+     </div><button onclick="showAdminLogin()" class="flex items-center gap-2 bg-custom-activeday hover:bg-custom-pastday px-3 py-2 rounded-lg text-xs md:text-sm text-custom-text font-medium transition-colors"> <i data-lucide="lock" style="width:16px;height:16px;"></i> <span class="hidden xs:inline">Admin</span> </button>
+    </div>
+   </header><!-- Main Content -->
+   <main class="max-w-5xl mx-auto px-4 py-6 md:px-8"><!-- Calendar Navigation -->
+    <div class="bg-custom-bg rounded-xl p-3 md:p-4 mb-6 border border-custom-activeday">
+     <div class="flex items-center justify-between mb-4 gap-2"><button onclick="changeMonth(-1)" class="p-2 hover:bg-custom-activeday rounded-lg transition-colors text-custom-text flex-shrink-0"> <i data-lucide="chevron-left" style="width:20px;height:20px;"></i> </button>
+      <div class="text-center min-w-0">
+       <h2 class="text-base md:text-lg font-bold text-custom-text" id="calMonthGreg"></h2>
+       <p class="text-custom-text text-xs md:text-sm opacity-80" id="calMonthHijri"></p>
+      </div><button onclick="changeMonth(1)" class="p-2 hover:bg-custom-activeday rounded-lg transition-colors text-custom-text flex-shrink-0"> <i data-lucide="chevron-right" style="width:20px;height:20px;"></i> </button>
+     </div><!-- Day Headers -->
+     <div class="grid grid-cols-7 gap-1 mb-2">
+      <div class="text-center text-xs text-custom-text py-1">
+       S
+      </div>
+      <div class="text-center text-xs text-custom-text py-1">
+       M
+      </div>
+      <div class="text-center text-xs text-custom-text py-1">
+       T
+      </div>
+      <div class="text-center text-xs text-custom-text py-1">
+       W
+      </div>
+      <div class="text-center text-xs text-custom-text py-1">
+       T
+      </div>
+      <div class="text-center text-xs text-custom-text py-1 opacity-40">
+       F
+      </div>
+      <div class="text-center text-xs text-custom-text py-1 opacity-40">
+       Sa
+      </div>
+     </div><!-- Calendar Grid -->
+     <div class="grid grid-cols-7 gap-1" id="calGrid"></div><!-- Legend -->
+     <div class="flex flex-wrap gap-2 md:gap-4 mt-4 text-xs text-custom-text opacity-80">
+      <div class="flex items-center gap-1">
+       <span class="w-3 h-3 rounded inline-block" style="background-color: #84A2F0;"></span> <span class="hidden sm:inline">Available</span> <span class="sm:hidden">Avail</span>
+      </div>
+      <div class="flex items-center gap-1">
+       <span class="w-3 h-3 rounded bg-yellow-400 inline-block"></span> <span class="hidden sm:inline">Partial</span> <span class="sm:hidden">Part</span>
+      </div>
+      <div class="flex items-center gap-1">
+       <span class="w-3 h-3 rounded bg-red-400 inline-block"></span> <span class="hidden sm:inline">Full</span> <span class="sm:hidden">Full</span>
+      </div>
+      <div class="flex items-center gap-1">
+       <span class="w-3 h-3 rounded inline-block" style="background-color: #828EAD;"></span> <span class="hidden sm:inline">Selected</span> <span class="sm:hidden">Sel</span>
+      </div>
+     </div>
+    </div><!-- Time Slots -->
+    <div id="slotsSection" class="hidden fade-in">
+     <div class="bg-custom-bg rounded-xl p-3 md:p-4 mb-6 border border-custom-activeday">
+      <h3 class="font-bold text-base md:text-lg text-custom-text mb-1" id="selectedDateTitle"></h3>
+      <p class="text-custom-text text-xs md:text-sm mb-4 opacity-80">Select a time slot | اختر وقتاً</p>
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2" id="slotsGrid"></div>
+     </div>
+    </div><!-- Booking Form -->
+    <div id="bookingForm" class="hidden fade-in">
+     <div class="bg-custom-bg rounded-xl p-3 md:p-4 mb-6 border border-custom-activeday">
+      <h3 class="font-bold text-base md:text-lg text-custom-text mb-4">Book Appointment | حجز موعد</h3>
+      <p class="text-xs md:text-sm text-custom-text mb-4 opacity-80" id="bookingSummary"></p>
+      <form onsubmit="submitBooking(event)">
+       <div class="mb-4"><label for="nameInput" class="block text-xs md:text-sm font-medium text-custom-text mb-1">Name | الاسم <span class="text-red-500">*</span></label> <input type="text" id="nameInput" required class="w-full bg-custom-activeday border border-custom-pastday rounded-lg px-3 py-2 text-custom-text text-sm focus:outline-none focus:border-white/50" placeholder="Enter your name | أدخل اسمك">
+       </div>
+       <div class="mb-4"><label for="copiesInput" class="block text-xs md:text-sm font-medium text-custom-text mb-1">Copies | نسخ <span class="text-custom-text opacity-70">(Optional | اختياري)</span></label> <input type="number" id="copiesInput" min="0" class="w-full bg-custom-activeday border border-custom-pastday rounded-lg px-3 py-2 text-custom-text text-sm focus:outline-none focus:border-white/50" placeholder="Number of copies | عدد النسخ">
+       </div>
+       <div class="flex gap-2"><button type="submit" id="submitBtn" class="flex-1 bg-custom-activeday text-custom-text font-bold py-2 rounded-lg hover:bg-custom-pastday transition-colors text-sm md:text-base"> Confirm | تأكيد </button> <button type="button" onclick="cancelBooking()" class="px-4 py-2 bg-custom-pastday text-custom-text rounded-lg hover:bg-custom-activeday transition-colors text-sm md:text-base"> Cancel | إلغاء </button>
+       </div>
+      </form>
+     </div>
+    </div><!-- Public Booking Status -->
+    <div class="bg-custom-bg rounded-xl p-3 md:p-4 border border-custom-activeday">
+     <h3 class="font-bold text-base md:text-lg text-custom-text mb-3">Booking Status | حالة الحجوزات</h3>
+     <div class="text-xs md:text-sm text-custom-text mb-3 opacity-80">
+      View all available and booked appointments | عرض جميع المواعيد المتاحة والمحجوزة
+     </div>
+     <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4" id="statusView"></div>
+    </div>
+   </main><!-- Admin Login Modal -->
+   <div id="adminModal" class="hidden fixed inset-0 modal-overlay z-50 flex items-center justify-center p-4">
+    <div class="bg-custom-bg rounded-xl p-6 w-full max-w-sm border border-custom-activeday fade-in">
+     <h3 class="font-bold text-lg text-custom-text mb-4">Admin Login | دخول المسؤول</h3>
+     <form onsubmit="adminLogin(event)"><label for="adminPass" class="block text-sm text-custom-text mb-1">Password | كلمة المرور</label> <input type="password" id="adminPass" required class="w-full bg-custom-activeday border border-custom-pastday rounded-lg px-3 py-2 text-custom-text mb-3 focus:outline-none focus:border-white/50">
+      <p id="adminError" class="text-red-400 text-sm mb-3 hidden">Wrong password | كلمة مرور خاطئة</p>
+      <div class="flex gap-2"><button type="submit" class="flex-1 bg-custom-activeday text-custom-text font-bold py-2 rounded-lg hover:bg-custom-pastday transition-colors">Login | دخول</button> <button type="button" onclick="closeAdminModal()" class="px-4 py-2 bg-custom-pastday text-custom-text rounded-lg hover:bg-custom-activeday transition-colors">Close | إغلاق</button>
+      </div>
+     </form>
+    </div>
+   </div><!-- Admin Panel Modal -->
+   <div id="adminPanel" class="hidden fixed inset-0 modal-overlay z-50 flex items-center justify-center p-4">
+    <div class="bg-custom-bg rounded-xl p-6 w-full max-w-2xl max-h-[85%] overflow-auto border border-custom-activeday fade-in">
+     <div class="flex items-center justify-between mb-4">
+      <h3 class="font-bold text-lg text-custom-text">Reservations | الحجوزات</h3><button onclick="closeAdminPanel()" class="p-2 hover:bg-custom-activeday rounded-lg transition-colors text-custom-text"> <i data-lucide="x" style="width:20px;height:20px;"></i> </button>
+     </div>
+     <div id="adminList"></div>
+    </div>
+   </div><!-- Toast -->
+   <div id="toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 bg-green-600 text-white px-6 py-3 rounded-xl shadow-lg z-50 toast font-medium"></div>
+  </div>
+  <script>
+// State
+let allReservations = [];
+let currentMonth = new Date().getMonth();
+let currentYear = new Date().getFullYear();
+let selectedDate = null;
+let selectedTime = null;
+let isAdmin = false;
+
+const TIME_SLOTS = [];
+for (let h = 8; h <= 13; h++) {
+  for (let m = 0; m < 60; m += 30) {
+    if (h === 8 && m === 0) continue; // start at 8:30
+    const t = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+    TIME_SLOTS.push(t);
+  }
+}
+
+const HIJRI_MONTHS = ['Muharram','Safar','Rabi\' al-Awwal','Rabi\' al-Thani','Jumada al-Ula','Jumada al-Thani','Rajab','Sha\'ban','Ramadan','Shawwal','Dhu al-Qi\'dah','Dhu al-Hijjah'];
+const HIJRI_MONTHS_AR = ['محرّم','صفر','ربيع الأول','ربيع الثاني','جمادى الأولى','جمادى الثانية','رجب','شعبان','رمضان','شوّال','ذو القعدة','ذو الحجة'];
+
+function gregToHijri(y, m, d) {
+  // Approximate conversion
+  const jd = Math.floor((1461 * (y + 4800 + Math.floor((m - 14) / 12))) / 4) +
+    Math.floor((367 * (m - 2 - 12 * Math.floor((m - 14) / 12))) / 12) -
+    Math.floor((3 * Math.floor((y + 4900 + Math.floor((m - 14) / 12)) / 100)) / 4) + d - 32075;
+  const l = jd - 1948440 + 10632;
+  const n = Math.floor((l - 1) / 10631);
+  const l2 = l - 10631 * n + 354;
+  const j = Math.floor((10985 - l2) / 5316) * Math.floor((50 * l2) / 17719) +
+    Math.floor(l2 / 5670) * Math.floor((43 * l2) / 15238);
+  const l3 = l2 - Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50) -
+    Math.floor(j / 16) * Math.floor((15238 * j) / 43) + 29;
+  const hm = Math.floor((24 * l3) / 709);
+  const hd = l3 - Math.floor((709 * hm) / 24);
+  const hy = 30 * n + j - 30;
+  return { year: hy, month: hm, day: hd };
+}
+
+function getHijriStr(date) {
+  const h = gregToHijri(date.getFullYear(), date.getMonth() + 1, date.getDate());
+  return `${h.day} ${HIJRI_MONTHS[h.month - 1]} ${h.year} / ${HIJRI_MONTHS_AR[h.month - 1]}`;
+}
+
+function getHijriMonthRange(year, month) {
+  const first = gregToHijri(year, month + 1, 1);
+  const last = gregToHijri(year, month + 1, new Date(year, month + 1, 0).getDate());
+  let str = `${HIJRI_MONTHS[first.month - 1]} ${first.year}`;
+  let strAr = `${HIJRI_MONTHS_AR[first.month - 1]} ${first.year}`;
+  if (first.month !== last.month || first.year !== last.year) {
+    str += ` - ${HIJRI_MONTHS[last.month - 1]} ${last.year}`;
+    strAr += ` - ${HIJRI_MONTHS_AR[last.month - 1]} ${last.year}`;
+  }
+  return `${str} / ${strAr}`;
+}
+
+function dateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+}
+
+function isWorkDay(date) {
+  const day = date.getDay();
+  return day >= 0 && day <= 4; // Sun-Thu
+}
+
+function getBookingsForDate(dk) {
+  return allReservations.filter(r => r.date === dk);
+}
+
+function renderCalendar() {
+  const gregMonths = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const gregMonthsAr = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+
+  document.getElementById('calMonthGreg').textContent = `${gregMonths[currentMonth]} ${currentYear} / ${gregMonthsAr[currentMonth]}`;
+  document.getElementById('calMonthHijri').textContent = getHijriMonthRange(currentYear, currentMonth);
+
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+
+  const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+  const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+  const today = new Date();
+  today.setHours(0,0,0,0);
+
+  // Empty cells
+  for (let i = 0; i < firstDay; i++) {
+    grid.appendChild(Object.assign(document.createElement('div'), { className: 'p-1' }));
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const date = new Date(currentYear, currentMonth, d);
+    const dk = dateKey(date);
+    const work = isWorkDay(date);
+    const past = date < today;
+    const bookings = getBookingsForDate(dk);
+    const bookedCount = bookings.length;
+    const totalSlots = TIME_SLOTS.length;
+    const isFull = bookedCount >= totalSlots;
+    const isPartial = bookedCount > 0 && !isFull;
+    const isSelected = selectedDate === dk;
+    const h = gregToHijri(currentYear, currentMonth + 1, d);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.disabled = !work || past || isFull;
+
+    let bgClass = 'bg-custom-activeday hover:bg-custom-pastday';
+    if (!work) bgClass = 'bg-custom-pastday opacity-30';
+    else if (past) bgClass = 'bg-custom-pastday opacity-40';
+    else if (isFull) bgClass = 'bg-red-400/60';
+    else if (isPartial) bgClass = 'bg-yellow-300/40 hover:bg-yellow-300/60';
+    if (isSelected) bgClass = 'bg-custom-pastday ring-2 ring-custom-activeday';
+
+    btn.className = `cal-day ${bgClass} rounded-lg p-1 text-center min-h-[48px] flex flex-col items-center justify-center transition-colors text-custom-text font-medium`;
+    btn.innerHTML = `<span class="text-sm font-semibold">${d}</span><span class="text-[10px] text-navy-300">${h.day}</span>`;
+
+    if (work && !past && !isFull) {
+      btn.onclick = () => selectDate(dk, date);
+    }
+    grid.appendChild(btn);
+  }
+}
+
+function changeMonth(dir) {
+  currentMonth += dir;
+  if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+  if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+  renderCalendar();
+  document.getElementById('slotsSection').classList.add('hidden');
+  document.getElementById('bookingForm').classList.add('hidden');
+  selectedDate = null;
+  selectedTime = null;
+}
+
+function selectDate(dk, date) {
+  selectedDate = dk;
+  selectedTime = null;
+  document.getElementById('bookingForm').classList.add('hidden');
+  renderCalendar();
+
+  const hStr = getHijriStr(date);
+  const gregStr = date.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  document.getElementById('selectedDateTitle').textContent = `${gregStr} — ${hStr}`;
+
+  const slotsGrid = document.getElementById('slotsGrid');
+  slotsGrid.innerHTML = '';
+  const bookings = getBookingsForDate(dk);
+  const bookedTimes = new Set(bookings.map(b => b.time));
+
+  TIME_SLOTS.forEach(t => {
+    const booked = bookedTimes.has(t);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.disabled = booked;
+    const label = booked ? 'Booked | محجوز' : 'Available | متاح';
+    btn.className = `slot-btn rounded-lg px-3 py-3 text-sm font-medium border ${booked ? 'bg-red-300/40 border-red-400/50 text-red-700 cursor-not-allowed' : 'bg-navy-100 border-navy-300 text-navy-700 hover:bg-navy-200 cursor-pointer'}`;
+    btn.innerHTML = `<div class="font-bold">${t}</div><div class="text-[10px] mt-1 opacity-70">${label}</div>`;
+    if (!booked) btn.onclick = () => selectTime(t);
+    slotsGrid.appendChild(btn);
+  });
+
+  document.getElementById('slotsSection').classList.remove('hidden');
+  document.getElementById('slotsSection').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function selectTime(t) {
+  selectedTime = t;
+  document.getElementById('bookingSummary').textContent = `Date | التاريخ: ${selectedDate}  •  Time | الوقت: ${t}`;
+  document.getElementById('nameInput').value = '';
+  document.getElementById('copiesInput').value = '';
+  document.getElementById('bookingForm').classList.remove('hidden');
+  document.getElementById('bookingForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function cancelBooking() {
+  document.getElementById('bookingForm').classList.add('hidden');
+  selectedTime = null;
+}
+
+async function submitBooking(e) {
+  e.preventDefault();
+  const name = document.getElementById('nameInput').value.trim();
+  if (!name) return;
+  const copies = document.getElementById('copiesInput').value || '';
+
+  if (allReservations.length >= 999) {
+    showToast('Limit reached | تم الوصول للحد الأقصى', true);
+    return;
+  }
+
+  // Check if already booked
+  const existing = allReservations.find(r => r.date === selectedDate && r.time === selectedTime);
+  if (existing) {
+    showToast('This slot is already booked | هذا الوقت محجوز', true);
+    return;
+  }
+
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Booking... | جاري الحجز...';
+
+  const result = await window.dataSdk.create({
+    date: selectedDate,
+    time: selectedTime,
+    name: name,
+    copies: copies,
+    created_at: new Date().toISOString()
+  });
+
+  btn.disabled = false;
+  btn.textContent = 'Confirm | تأكيد';
+
+  if (result.isOk) {
+    showToast('Booked successfully! | تم الحجز بنجاح');
+    document.getElementById('bookingForm').classList.add('hidden');
+    selectedTime = null;
+  } else {
+    showToast('Error booking | خطأ في الحجز', true);
+  }
+}
+
+function showToast(msg, isError) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `fixed bottom-4 left-1/2 -translate-x-1/2 ${isError ? 'bg-red-600' : 'bg-green-600'} text-white px-6 py-3 rounded-xl shadow-lg z-50 toast font-medium`;
+  setTimeout(() => t.classList.add('hidden'), 3000);
+}
+
+function showAdminLogin() {
+  if (isAdmin) { showAdminPanel(); return; }
+  document.getElementById('adminModal').classList.remove('hidden');
+  document.getElementById('adminError').classList.add('hidden');
+  document.getElementById('adminPass').value = '';
+}
+
+function closeAdminModal() {
+  document.getElementById('adminModal').classList.add('hidden');
+}
+
+function adminLogin(e) {
+  e.preventDefault();
+  const pass = document.getElementById('adminPass').value;
+  const cfg = window.elementSdk ? window.elementSdk.config : {};
+  const adminPw = cfg.admin_password || defaultConfig.admin_password;
+  if (pass === adminPw) {
+    isAdmin = true;
+    closeAdminModal();
+    showAdminPanel();
+  } else {
+    document.getElementById('adminError').classList.remove('hidden');
+  }
+}
+
+function showAdminPanel() {
+  const list = document.getElementById('adminList');
+  if (allReservations.length === 0) {
+    list.innerHTML = '<p class="text-navy-200 text-center py-8 text-sm">No reservations yet | لا يوجد حجوزات</p>';
+  } else {
+    const sorted = [...allReservations].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    let html = '<div class="space-y-2 text-navy-100">';
+    sorted.forEach(r => {
+      html += `<div class="bg-navy-700 border border-navy-500 rounded-lg p-3 text-xs md:text-sm"><div class="flex flex-col gap-1 mb-2"><div><span class="font-semibold">Date:</span> ${r.date}</div><div><span class="font-semibold">Time:</span> ${r.time}</div><div><span class="font-semibold">Name:</span> ${escapeHtml(r.name)}</div><div><span class="font-semibold">Copies:</span> ${r.copies || '—'}</div></div><button onclick="deleteReservation('${r.__backendId}')" class="text-red-400 hover:text-red-300 font-medium text-xs">Delete | حذف</button></div>`;
+    });
+    html += '</div>';
+    list.innerHTML = html;
+  }
+  document.getElementById('adminPanel').classList.remove('hidden');
+  lucide.createIcons();
+}
+
+function closeAdminPanel() {
+  document.getElementById('adminPanel').classList.add('hidden');
+}
+
+async function deleteReservation(id) {
+  const record = allReservations.find(r => r.__backendId === id);
+  if (!record) return;
+  const result = await window.dataSdk.delete(record);
+  if (result.isOk) {
+    showToast('Deleted | تم الحذف');
+    showAdminPanel();
+  } else {
+    showToast('Error deleting | خطأ في الحذف', true);
+  }
+}
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// Config
+const defaultConfig = {
+  site_title: 'Reservation System | نظام الحجز',
+  admin_password: 'Hanan123',
+  background_color: '#0a1628',
+  surface_color: '#0f2744',
+  text_color: '#ffffff',
+  primary_action_color: '#ffffff',
+  secondary_action_color: '#8fa3c9',
+  font_family: 'Plus Jakarta Sans',
+  font_size: 16
+};
+
+// Element SDK
+window.elementSdk.init({
+  defaultConfig,
+  onConfigChange: async (config) => {
+    const title = config.site_title || defaultConfig.site_title;
+    document.getElementById('siteTitle').textContent = title;
+
+    const bg = config.background_color || defaultConfig.background_color;
+    const surface = config.surface_color || defaultConfig.surface_color;
+    const txt = config.text_color || defaultConfig.text_color;
+    const primary = config.primary_action_color || defaultConfig.primary_action_color;
+    const secondary = config.secondary_action_color || defaultConfig.secondary_action_color;
+
+    document.body.style.backgroundColor = bg;
+    document.body.style.color = txt;
+    document.querySelector('header').style.backgroundColor = surface;
+
+    const font = config.font_family || defaultConfig.font_family;
+    const baseSize = config.font_size || defaultConfig.font_size;
+    document.body.style.fontFamily = `${font}, 'Noto Kufi Arabic', sans-serif`;
+    document.getElementById('siteTitle').style.fontSize = `${baseSize * 1.5}px`;
+  },
+  mapToCapabilities: (config) => ({
+    recolorables: [
+      { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+      { get: () => config.surface_color || defaultConfig.surface_color, set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+      { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+      { get: () => config.primary_action_color || defaultConfig.primary_action_color, set: (v) => { config.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); } },
+      { get: () => config.secondary_action_color || defaultConfig.secondary_action_color, set: (v) => { config.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); } },
+    ],
+    borderables: [],
+    fontEditable: { get: () => config.font_family || defaultConfig.font_family, set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); } },
+    fontSizeable: { get: () => config.font_size || defaultConfig.font_size, set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); } }
+  }),
+  mapToEditPanelValues: (config) => new Map([
+    ['site_title', config.site_title || defaultConfig.site_title],
+    ['admin_password', config.admin_password || defaultConfig.admin_password]
+  ])
+});
+
+// Data SDK
+const dataHandler = {
+  onDataChanged(data) {
+    allReservations = data;
+    renderCalendar();
+    renderStatusView();
+    // Re-render slots if a date is selected
+    if (selectedDate) {
+      const parts = selectedDate.split('-');
+      const date = new Date(+parts[0], +parts[1] - 1, +parts[2]);
+      selectDate(selectedDate, date);
+    }
+    if (isAdmin && !document.getElementById('adminPanel').classList.contains('hidden')) {
+      showAdminPanel();
+    }
+  }
+};
+
+function renderStatusView() {
+  const statusView = document.getElementById('statusView');
+  statusView.innerHTML = '';
+  
+  // Get all booked days/times
+  const bookedMap = new Map();
+  allReservations.forEach(r => {
+    if (!bookedMap.has(r.date)) {
+      bookedMap.set(r.date, []);
+    }
+    bookedMap.get(r.date).push(r.time);
+  });
+  
+  if (bookedMap.size === 0) {
+    statusView.innerHTML = '<div class="col-span-full text-center text-navy-200 py-6 text-sm">All slots are available | جميع المواعيد متاحة</div>';
+    return;
+  }
+  
+  const sortedDates = Array.from(bookedMap.keys()).sort();
+  sortedDates.forEach(dk => {
+    const times = bookedMap.get(dk);
+    const [y, m, d] = dk.split('-');
+    const date = new Date(+y, +m - 1, +d);
+    const gregStr = date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    const hStr = gregToHijri(+y, +m, +d);
+    
+    const card = document.createElement('div');
+    card.className = 'bg-navy-700 rounded-lg p-3 border border-navy-500 text-navy-100';
+    
+    let html = `<div class="font-semibold text-xs md:text-sm mb-2">${gregStr} — ${hStr.day} ${HIJRI_MONTHS[hStr.month - 1]}</div>`;
+    html += `<div class="text-xs text-navy-200 space-y-1">`;
+    times.forEach(t => {
+      html += `<div>• ${t} <span class="text-red-400">محجوز</span></div>`;
+    });
+    html += `</div>`;
+    
+    card.innerHTML = html;
+    statusView.appendChild(card);
+  });
+}
+
+(async () => {
+  const r = await window.dataSdk.init(dataHandler);
+  if (!r.isOk) console.error('Data SDK init failed');
+  renderCalendar();
+  lucide.createIcons();
+})();
+</script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9f16c631245c7263',t:'MTc3NzA1MTE3OS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
